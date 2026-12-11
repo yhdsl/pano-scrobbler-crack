@@ -76,39 +76,4 @@ class BillingRepository(
     }
 
     override suspend fun githubOauthFlow() {
-        val client = GithubSponsorClient(
-            httpPost = httpPost,
-            url = "$serverUrl/license/github",
-            sku = productId
-        )
-
-        when (val res = client.requestDeviceCode()) {
-            is DeviceCodeResult.Success -> {
-                _licenseError.emit(
-                    LicenseError.CodeInputRequired(
-                        res.code.userCode,
-                        res.code.verificationUri
-                    )
-                )
-
-                when (val tokenRes = client.awaitAccessToken(res.code)) {
-                    is AccessTokenResult.Success -> {
-                        val claimResp = runCatching {
-                            client.claimLicense(
-                                tokenRes.accessToken,
-                                deviceIdentifier()
-                            )
-                        }
-                        processLicenseCheckResponse(claimResp)
-                    }
-
-                    is AccessTokenResult.Failed ->
-                        throw IllegalStateException(tokenRes.reason)
-                }
-            }
-
-            is DeviceCodeResult.Failed -> throw IllegalStateException(res.reason)
-        }
-    }
-
 }
