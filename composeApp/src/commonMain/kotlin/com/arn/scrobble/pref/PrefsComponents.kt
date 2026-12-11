@@ -56,6 +56,7 @@ import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.move_left
 import pano_scrobbler.composeapp.generated.resources.move_right
 import pano_scrobbler.composeapp.generated.resources.no_apps_enabled
+import pano_scrobbler.composeapp.generated.resources.nothing
 import pano_scrobbler.composeapp.generated.resources.pref_logout
 import pano_scrobbler.composeapp.generated.resources.reset
 import pano_scrobbler.composeapp.generated.resources.scrobbler_off
@@ -154,6 +155,7 @@ fun <T> DropdownPref(
     toLabel: @Composable (T) -> String,
     copyToSave: MainPrefs.(T) -> MainPrefs,
     modifier: Modifier = Modifier,
+    errorStateText: String? = null,
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -177,7 +179,14 @@ fun <T> DropdownPref(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text)
+            if (errorStateText != null)
+                Text(
+                    text = errorStateText,
+                    color = MaterialTheme.colorScheme.error
+                )
+            else
+                Text(text)
+
             Icon(
                 imageVector = Icons.ArrowDropDown,
                 contentDescription = null,
@@ -216,9 +225,13 @@ fun MultiSelectDropdownPref(
     text: String,
     checkedValues: Set<String>,
     values: Set<String>,
-    toLabel: (String) -> String,
+    toLabel: @Composable (String) -> String,
+    canReorder: Boolean, // false = keep the ordering from "values"
     copyToSave: MainPrefs.(Set<String>) -> MainPrefs,
     modifier: Modifier = Modifier,
+    toSummary: @Composable (String) -> String = toLabel,
+    toSupportingText: @Composable (String) -> String? = { null },
+    disabledItems: Set<String> = emptySet(),
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -234,7 +247,8 @@ fun MultiSelectDropdownPref(
         onCheckedChange = { expanded = it },
         supportingContent = {
             Text(
-                text = checkedSet.joinToString(),
+                text = checkedSet.map { toSummary(it) }.joinToString()
+                    .ifEmpty { stringResource(Res.string.nothing) },
             )
         },
     ) {
@@ -252,7 +266,7 @@ fun MultiSelectDropdownPref(
                     PanoDropdownMenu(
                         expanded = true,
                         onDismissRequest = {
-                            Stuff.appScope.launch { mainPrefs.updateData { it.copyToSave(checkedSet) } }
+                            Stuff.appScope.launch { mainPrefs.updateData { it.copyToSave(checkedSet - disabledItems) } }
                             expanded = false
                         }
                     ) {
@@ -261,12 +275,20 @@ fun MultiSelectDropdownPref(
 
                             checkableItem(
                                 text = { Text(text = toLabel(value)) },
-                                checked = checked,
+                                supportingText = { toSupportingText(value)?.let { Text(it) } },
+                                enabled = value !in disabledItems,
+                                checked = value in disabledItems || checked,
                                 onCheckedChange = {
-                                    if (it) {
-                                        checkedSet += value
+                                    val newCheckedSet = if (it) {
+                                        checkedSet + value
                                     } else {
-                                        checkedSet -= value
+                                        checkedSet - value
+                                    }
+
+                                    checkedSet = if (canReorder) {
+                                        newCheckedSet
+                                    } else {
+                                        values intersect newCheckedSet
                                     }
                                 },
                                 trailingContent = if (checked) {
@@ -366,6 +388,10 @@ fun SliderPref(
         steps = ((max - min) / increments) - 1,
     )
 
+    LaunchedEffect(value) {
+        state.value = value
+    }
+
     ListItem(
         modifier = modifier,
         colors = ListItemDefaults.myCheckableItemColors(),
@@ -448,8 +474,10 @@ fun SliderPref(
         Row(
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text)
-            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = text,
+                modifier = Modifier.weight(1f)
+            )
             Text(
                 text = stringRepresentation(state.value.toInt()),
             )
@@ -557,10 +585,11 @@ fun AccountPref(
                                     dropdownShown = false
                                     Stuff.appScope.launch {
                                         PlatformStuff.mainPrefs.updateData { p ->
-                                            val accounts =
-                                                p.scrobbleAccounts.filter { it.type != type } +
-                                                        userAccount.copy(canScrobble = !userAccount.canScrobble)
-                                            p.copy(scrobbleAccounts = accounts)
+                                            // Use the current account: token refresh may have updated it
+                                            // since this menu was composed.
+                                            p.copy(scrobbleAccounts = p.scrobbleAccounts.map {
+                                                if (it.type == type) it.copy(canScrobble = !it.canScrobble) else it
+                                            })
                                         }
                                     }
                                 }

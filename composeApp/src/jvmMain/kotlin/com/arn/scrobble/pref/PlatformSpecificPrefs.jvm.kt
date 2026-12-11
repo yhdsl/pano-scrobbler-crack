@@ -1,7 +1,6 @@
 package com.arn.scrobble.pref
 
 import com.arn.scrobble.PanoNativeComponents
-import com.arn.scrobble.navigation.PanoRoute
 import com.arn.scrobble.ui.PanoSnackbarVisuals
 import com.arn.scrobble.utils.DesktopStuff
 import com.arn.scrobble.utils.Stuff
@@ -12,7 +11,6 @@ import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.add_to_app_launcher
 import pano_scrobbler.composeapp.generated.resources.deezer
 import pano_scrobbler.composeapp.generated.resources.disable
-import pano_scrobbler.composeapp.generated.resources.discord_rich_presence
 import pano_scrobbler.composeapp.generated.resources.done
 import pano_scrobbler.composeapp.generated.resources.enable
 import pano_scrobbler.composeapp.generated.resources.linux_install_icons
@@ -20,8 +18,6 @@ import pano_scrobbler.composeapp.generated.resources.pref_check_updates
 import pano_scrobbler.composeapp.generated.resources.pref_fetch_missing_album
 import pano_scrobbler.composeapp.generated.resources.pref_notify_updates
 import pano_scrobbler.composeapp.generated.resources.run_on_start
-import pano_scrobbler.composeapp.generated.resources.tidal
-import pano_scrobbler.composeapp.generated.resources.tidal_steelseries
 import pano_scrobbler.composeapp.generated.resources.when_using
 
 actual object PlatformSpecificPrefs {
@@ -85,36 +81,6 @@ actual object PlatformSpecificPrefs {
                         val snackbarData = PanoSnackbarVisuals(doneString)
                         Stuff.globalSnackbarFlow.tryEmit(snackbarData)
                     }
-                )
-            }
-        }
-    }
-
-    actual fun discordRpc(filteredItem: FilteredItem, onNavigate: (PanoRoute) -> Unit) {
-        filteredItem("discord_rich_presence", Res.string.discord_rich_presence, null) { title ->
-            TextPref(
-                text = title,
-                onClick = { onNavigate(PanoRoute.DiscordRpcSettings) }
-            )
-        }
-    }
-
-
-    actual fun tidalSteelSeries(filteredItem: FilteredItem, enabled: Boolean) {
-        if (DesktopStuff.IS_WINDOWS) {
-            filteredItem(
-                "tidal_steelseries",
-                Res.string.pref_fetch_missing_album,
-                Res.string.tidal_steelseries
-            ) { title ->
-                SwitchPref(
-                    text = title,
-                    summary = stringResource(
-                        Res.string.when_using,
-                        stringResource(Res.string.tidal)
-                    ),
-                    value = enabled,
-                    copyToSave = { copy(tidalSteelSeriesApi = it) }
                 )
             }
         }
